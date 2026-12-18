@@ -50,6 +50,9 @@ table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;font
 .drop{border:1.5px dashed var(--line);border-radius:14px;padding:18px;display:grid;gap:6px;text-align:center;cursor:pointer;position:relative;background:var(--card)}
 .drop input{position:absolute;inset:0;opacity:0;cursor:pointer;min-height:0}.drop.on{border-color:var(--blue)}
 .qk{display:flex;flex-wrap:wrap;gap:8px}.qk button{font-weight:600}
+.chk{display:flex;gap:10px;align-items:flex-start;font-weight:500;color:var(--ink);cursor:pointer;line-height:1.4}.chk input{width:20px;height:20px;min-height:0;flex:none;margin:1px 0 0;accent-color:var(--blue)}
+.terms summary{cursor:pointer;color:var(--blue2);font-size:13px;font-weight:600}.terms p{margin-top:8px}
+button.pri:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:860px){#login{grid-template-columns:1fr}.lgArt{border-right:0;border-bottom:1px solid var(--line)}.lgArt svg{max-height:170px}}
 </style>
 <section id="login">
@@ -80,11 +83,12 @@ table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;font
         <label><input type="radio" name="tp" value="PF"><span>Pessoa física (CPF)</span></label>
       </div>
       <form id="fDoc" style="display:grid;gap:12px" novalidate>
-        <label><span id="docLbl">CNPJ</span><input id="doc" inputmode="text" autocomplete="off" placeholder="00.000.000/0000-00"></label>
+        <label><span id="docLbl">CNPJ (obrigatório)</span><input id="doc" inputmode="text" autocomplete="off" placeholder="00.000.000/0000-00" required aria-required="true"></label>
+        <label class="chk"><input type="checkbox" id="maior" required><span>Declaro ter 18 anos ou mais (ou ser emancipado) e ser responsável por esta empresa.</span></label>
+        <details class="terms"><summary>Termos de uso</summary><p class="sub">O Painel do operador é para empresas e profissionais. Só pode ser usado por maiores de 18 anos ou emancipados, responsáveis pelo CNPJ ou CPF informado. O CPF ou CNPJ é obrigatório: é ele que separa os dados de cada empresa. Os dados ficam na sua conta e não são enviados à Receita nem a bancos.</p></details>
         <div class="err" id="docErr" role="alert"></div>
-        <button class="pri" id="bEntrar" style="min-height:46px">Continuar</button>
+        <button class="pri" id="bEntrar" style="min-height:46px" disabled>Continuar</button>
       </form>
-      <div id="qkWrap" hidden style="display:grid;gap:8px"><span class="lbl">Empresas cadastradas</span><div class="qk" id="qk"></div></div>
       <p class="sub" id="conn">Conectando à sua conta…</p>
     </div>
     <form id="lgStep2" hidden style="display:grid;gap:14px" novalidate>
@@ -98,7 +102,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;font
       <div class="err" id="s2Err" role="alert"></div>
       <div class="row"><button type="button" id="bVoltar">Voltar</button><button class="pri" style="flex:1">Abrir painel</button></div>
     </form>
-    <p class="sub">O acesso fica protegido pela sua conta Claude e o CPF/CNPJ separa os dados de cada empresa. Entrar com certificado digital e-CNPJ ou puxar dados direto da Receita exige um servidor próprio, que esta página não tem.</p>
+    <p class="sub">O CPF ou CNPJ é obrigatório para entrar: ele separa os dados de cada empresa. Entrar com certificado digital e-CNPJ ou puxar dados direto da Receita exige um servidor próprio, que esta página não tem.</p>
   </div>
 </section>
 
@@ -271,33 +275,35 @@ const ORIG=['Instagram','WhatsApp','Indicação','Google','TikTok','Site','Outro
 function derive(){const L=[],C=[],T=[],G=[];for(const [id,d] of Object.entries(items)){if(!d)continue;if(d.kind==='lead')L.push({id,...d});else if(d.kind==='cli')C.push({id,...d});else if(d.kind==='tx')T.push({id,...d});else if(d.kind==='log')G.push({id,...d})}T.sort((a,b)=>b.data.localeCompare(a.data)||(b.criado||0)-(a.criado||0));C.sort((a,b)=>(a.nome||'').localeCompare(b.nome||''));L.sort((a,b)=>(b.criado||0)-(a.criado||0));G.sort((a,b)=>b.t-a.t);leads=L;clis=C;txs=T;logs=G;perfil=items.perfil||{}}
 
 /* ---------- Login ---------- */
-let tipo='PJ',pendDoc=null,pendFile=null;
-$$('input[name=tp]').forEach(r=>r.addEventListener('change',()=>{tipo=r.value;$('#docLbl').textContent=tipo==='PJ'?'CNPJ':'CPF';$('#doc').placeholder=tipo==='PJ'?'00.000.000/0000-00':'000.000.000-00';$('#doc').inputMode=tipo==='PJ'?'text':'numeric';$('#doc').value=mask($('#doc').value,tipo);$('#docErr').textContent=''}));
-$('#doc').addEventListener('input',e=>{e.target.value=mask(e.target.value,tipo);$('#docErr').textContent=''});
+let tipo='PJ',pendDoc=null,pendFile=null,verified=null;
+const docLen=()=>tipo==='PJ'?14:11;
+function gate(){const c=clean($('#doc').value);$('#bEntrar').disabled=!(c.length===docLen()&&$('#maior').checked)}
+$$('input[name=tp]').forEach(r=>r.addEventListener('change',()=>{tipo=r.value;$('#docLbl').textContent=tipo==='PJ'?'CNPJ (obrigatório)':'CPF (obrigatório)';$('#doc').placeholder=tipo==='PJ'?'00.000.000/0000-00':'000.000.000-00';$('#doc').inputMode=tipo==='PJ'?'text':'numeric';$('#doc').value=mask($('#doc').value,tipo);$('#docErr').textContent='';gate()}));
+$('#doc').addEventListener('input',e=>{e.target.value=mask(e.target.value,tipo);$('#docErr').textContent='';gate()});
+$('#maior').addEventListener('change',()=>{$('#docErr').textContent='';gate()});
 const keyOf=(t,c)=>(t==='PJ'?'j':'f')+c;
-$('#fDoc').addEventListener('submit',async e=>{e.preventDefault();const c=clean($('#doc').value);const ok=tipo==='PJ'?vCNPJ(c):vCPF(c);if(!ok){$('#docErr').textContent=tipo==='PJ'?'CNPJ inválido. Confira os números.':'CPF inválido. Confira os números.';return}
-  $('#bEntrar').disabled=true;$('#bEntrar').textContent='Verificando…';await ready;$('#bEntrar').disabled=false;$('#bEntrar').textContent='Continuar';
-  const k=keyOf(tipo,c);if(empresas['emp_'+k])return openCompany(empresas['emp_'+k]);
+$('#fDoc').addEventListener('submit',async e=>{e.preventDefault();const c=clean($('#doc').value);if(!c){$('#docErr').textContent=tipo==='PJ'?'Informe o CNPJ para continuar.':'Informe o CPF para continuar.';return}if(!$('#maior').checked){$('#docErr').textContent='Confirme que tem 18 anos ou mais para continuar.';return}const ok=tipo==='PJ'?vCNPJ(c):vCPF(c);if(!ok){$('#docErr').textContent=tipo==='PJ'?'CNPJ inválido. Confira os números.':'CPF inválido. Confira os números.';return}
+  $('#bEntrar').disabled=true;$('#bEntrar').textContent='Verificando…';await ready;$('#bEntrar').textContent='Continuar';gate();
+  const k=keyOf(tipo,c);verified=k;if(empresas['emp_'+k]){const ex=empresas['emp_'+k];if(!ex.aceite18){ex.aceite18=Date.now();try{await S.set('','emp_'+k,ex)}catch(err){}}return openCompany(ex)}
   pendDoc={tipo,doc:c,key:k};$('#s2doc').textContent=(tipo==='PJ'?'CNPJ ':'CPF ')+mask(c,tipo);$('#lgStep1').hidden=true;$('#lgStep2').hidden=false;$('#nome').focus()});
 $('#bVoltar').addEventListener('click',()=>{$('#lgStep2').hidden=true;$('#lgStep1').hidden=false});
 function dropWire(box,input,onFile){['dragenter','dragover'].forEach(ev=>box.addEventListener(ev,e=>{e.preventDefault();box.classList.add('on')}));['dragleave','drop'].forEach(ev=>box.addEventListener(ev,()=>box.classList.remove('on')));box.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)onFile(f)});input.addEventListener('change',()=>{if(input.files[0])onFile(input.files[0])})}
 dropWire($('#drop2'),$('#f2'),async f=>{try{const r=await readFile(f);pendFile=r;$('#f2info').textContent=r.rows.length?`${r.name}: ${r.rows.length} movimentações encontradas${r.info?' ('+r.info+')':''}`:'Não encontrei movimentações nesse arquivo. Tente o OFX do banco.'}catch(e){$('#f2info').textContent='Não consegui ler esse arquivo.'}});
-$('#lgStep2').addEventListener('submit',async e=>{e.preventDefault();const nome=$('#nome').value.trim();if(!nome){$('#s2Err').textContent='Informe o nome da empresa.';return}
-  const emp={tipo:pendDoc.tipo,doc:pendDoc.doc,key:pendDoc.key,nome,criado:Date.now()};const meta=parseFloat($('#meta').value)||0;
+$('#lgStep2').addEventListener('submit',async e=>{e.preventDefault();if(!pendDoc){$('#lgStep2').hidden=true;$('#lgStep1').hidden=false;return}const nome=$('#nome').value.trim();if(!nome){$('#s2Err').textContent='Informe o nome da empresa.';return}
+  const emp={tipo:pendDoc.tipo,doc:pendDoc.doc,key:pendDoc.key,nome,criado:Date.now(),aceite18:Date.now()};const meta=parseFloat($('#meta').value)||0;
   try{await S.set('','emp_'+emp.key,emp);await S.set(emp.key,'perfil',{kind:'perfil',...emp,meta})}catch(err){$('#s2Err').textContent='Não consegui salvar. Tente de novo.';return}
   empresas['emp_'+emp.key]=emp;openCompany(emp);log('Empresa cadastrada');
   if(pendFile&&pendFile.rows.length){const list=toTx(pendFile.rows,pendFile.kind,emp.key);toast('Importando extrato…');await bulk(([id,d])=>S.set(emp.key,id,d),list);log(`Extrato ${pendFile.name} importado: ${list.length} movimentações`);toast(list.length+' movimentações importadas');pendFile=null}});
-function renderQuick(){const list=Object.values(empresas).filter(x=>x&&x.key);$('#qkWrap').hidden=!list.length;$('#qk').innerHTML=list.map(x=>`<button data-k="${esc(x.key)}">${esc(x.nome)} <span class="sub">${esc(mask(x.doc,x.tipo))}</span></button>`).join('')}
-$('#qk').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(b)openCompany(empresas['emp_'+b.dataset.k])});
+function renderQuick(){}
 ready.then(()=>{$('#conn').textContent=mode==='db'?'Conectado à sua conta Claude: os dados ficam salvos e aparecem em qualquer aparelho.':'Sem conexão com a conta: os dados ficam salvos só neste navegador.';S.sub('',m=>{empresas={};for(const [k,v] of Object.entries(m))if(k.startsWith('emp_'))empresas[k]=v;renderQuick()})});
 
-function openCompany(emp){if(!emp)return;E=emp;loaded=false;items={};if(unsub)unsub();
+function openCompany(emp){if(!emp||!emp.key||emp.key!==verified)return;E=emp;loaded=false;items={};if(unsub)unsub();
   $('#login').hidden=true;$('#app').hidden=false;$('#sNome').textContent=emp.nome;$('#mNome').textContent=emp.nome;$('#sDoc').textContent=(emp.tipo==='PJ'?'CNPJ ':'CPF ')+mask(emp.doc,emp.tipo);
   $$('.stTxt').forEach(x=>x.textContent=mode==='db'?'Operando · sincronizado':'Operando · neste aparelho');
   const tm=setTimeout(()=>{if(!loaded){$('#v-painel').innerHTML='<div class="empty"><h1 class="serif">Demorando para carregar</h1><p class="mut">Verifique a internet. O painel tenta de novo sozinho.</p></div>'}},10000);
   unsub=S.sub(emp.key,(m)=>{clearTimeout(tm);items=m;loaded=true;derive();sched()},()=>toast('Falha ao sincronizar os dados'));
   if(!location.hash)history.replaceState(null,'','#painel');sched()}
-function logout(){if(unsub)unsub();unsub=null;E=null;items={};$('#app').hidden=true;$('#login').hidden=false;$('#lgStep2').hidden=true;$('#lgStep1').hidden=false;$('#doc').value=''}
+function logout(){if(unsub)unsub();unsub=null;E=null;items={};$('#app').hidden=true;$('#login').hidden=false;$('#lgStep2').hidden=true;$('#lgStep1').hidden=false;$('#doc').value='';$('#maior').checked=false;verified=null;pendDoc=null;gate()}
 
 /* ---------- Render ---------- */
 let rq=0;function sched(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;render()})}
